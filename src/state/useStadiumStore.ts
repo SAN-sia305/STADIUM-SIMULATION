@@ -17,11 +17,14 @@ import {
   evaluateThermalHotspotAI,
 } from '../simulation/services/aiDecisionEngine';
 import { buildCrossSystemEvent } from '../simulation/services/eventBus';
+import { followTargets } from '../components/canvas/followCameraTargets';
 import type {
   AIDecision,
   CameraPresetId,
   DeliveryOrder,
+  FollowCameraMode,
   RobotUnit,
+  SensorLabelMode,
   StadiumStoreState,
   SystemId,
   ThermalSector,
@@ -225,6 +228,10 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
   activeSystem: 'overview',
   activeCameraPreset: 'aerial-overview',
   cameraTransitionTrigger: 0,
+  followCameraMode: 'none' as FollowCameraMode,
+  followCameraPhase: '',
+  followedRobotId: null,
+  customCameraFocus: null,
   hoveredEntityId: null,
   selectedEntityId: null,
   showOverviewModal: false,
@@ -232,6 +239,9 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
   guidedTourActive: false,
   guidedTourStep: 0,
   showLabels3D: true,
+  sensorLabelMode: 'contextual' as SensorLabelMode,
+  selectedSensorId: null,
+  hoveredSensorId: null,
   showCutawayConcourse: false,
 
   dataSourceMode: 'SIMULATED',
@@ -271,6 +281,9 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
         cameraTransitionTrigger: syncCamera
           ? state.cameraTransitionTrigger + 1
           : state.cameraTransitionTrigger,
+        followCameraMode: syncCamera ? 'none' : state.followCameraMode,
+        followCameraPhase: syncCamera ? '' : state.followCameraPhase,
+        customCameraFocus: null,
         undergroundRobots: {
           ...state.undergroundRobots,
           xrayTunnelMode: isRobots
@@ -291,12 +304,131 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
     set((state) => ({
       activeCameraPreset: preset,
       cameraTransitionTrigger: state.cameraTransitionTrigger + 1,
+      followCameraMode: 'none',
+      followCameraPhase: '',
+      customCameraFocus: null,
     })),
 
   triggerCameraReset: () =>
     set((state) => ({
       activeCameraPreset: SYSTEMS_METADATA[state.activeSystem].defaultCameraPreset,
       cameraTransitionTrigger: state.cameraTransitionTrigger + 1,
+      followCameraMode: 'none',
+      followCameraPhase: '',
+      customCameraFocus: null,
+    })),
+
+  setFollowCameraMode: (mode, robotId = null) => {
+    const state = get();
+    if (mode === 'none') {
+      get().exitFollowCamera();
+      return;
+    }
+
+    if (mode === 'drone-security') {
+      set({
+        activeSystem: 'drone-network',
+        followCameraMode: 'drone-security',
+        followCameraPhase: state.droneNetwork.rogueIntrusion.active
+          ? 'INTERCEPTING ROGUE UAV'
+          : 'SECURITY PATROL',
+        customCameraFocus: null,
+        droneNetwork: {
+          ...state.droneNetwork,
+          securityPatrolEnabled: true,
+          activeSecurityDrones: Math.max(4, state.droneNetwork.activeSecurityDrones),
+          geofenceVisible: true,
+        },
+      });
+      return;
+    }
+
+    if (mode === 'robot-delivery') {
+      const activeBot =
+        (robotId && state.undergroundRobots.robots.find((r) => r.id === robotId)) ||
+        state.undergroundRobots.robots.find(
+          (r) =>
+            r.phase === 'COMPARTMENT_OPEN' ||
+            r.phase === 'ELEVATOR_ASCENT' ||
+            r.phase === 'TUNNEL_TRANSIT' ||
+            r.phase === 'ELEVATOR_DESCENT'
+        );
+
+      let chosenId = activeBot?.id ?? state.undergroundRobots.robots[0]?.id ?? 'BOT-01';
+
+      set((s) => ({
+        activeSystem: 'underground-robots',
+        followCameraMode: 'robot-delivery',
+        followCameraPhase: 'SUB-SURFACE TUNNEL TRANSIT',
+        followedRobotId: chosenId,
+        customCameraFocus: null,
+        showCutawayConcourse: true,
+        undergroundRobots: {
+          ...s.undergroundRobots,
+          xrayTunnelMode: true,
+        },
+      }));
+
+      // Ensure at least one rover is actively delivering so the full journey is immediately visible
+      if (!activeBot) {
+        get().createDeliveryOrder(0);
+        const updatedActive = get().undergroundRobots.robots.find(
+          (r) => r.phase !== 'IDLE_DOCK' && r.phase !== 'CHARGING'
+        );
+        if (updatedActive) {
+          set({ followedRobotId: updatedActive.id });
+        }
+      }
+      return;
+    }
+
+    if (mode === 'rainwater-flow') {
+      followTargets.rainwaterReplayNonce += 1;
+      const needRainBoost = state.canopyWater.rainIntensity < 40;
+      set((s) => ({
+        activeSystem: 'canopy-water',
+        followCameraMode: 'rainwater-flow',
+        followCameraPhase: 'ROOF GUTTER COLLECTION',
+        customCameraFocus: null,
+        canopyWater: {
+          ...s.canopyWater,
+          rainIntensity: needRainBoost ? 68 : s.canopyWater.rainIntensity,
+          filtrationActive: true,
+          status: 'active',
+        },
+      }));
+    }
+  },
+
+  exitFollowCamera: () =>
+    set((state) => ({
+      followCameraMode: 'none',
+      followCameraPhase: '',
+      customCameraFocus: null,
+      activeCameraPreset: SYSTEMS_METADATA[state.activeSystem].defaultCameraPreset,
+      cameraTransitionTrigger: state.cameraTransitionTrigger + 1,
+    })),
+
+  setFollowCameraPhase: (phase) =>
+    set((state) =>
+      state.followCameraPhase === phase ? state : { followCameraPhase: phase }
+    ),
+
+  setFollowedRobotId: (robotId) => set({ followedRobotId: robotId }),
+
+  focusCameraOnPosition: (target, offset = [12, 8, 14]) =>
+    set((state) => ({
+      followCameraMode: 'none',
+      followCameraPhase: '',
+      customCameraFocus: {
+        position: [
+          target[0] + offset[0],
+          target[1] + offset[1],
+          target[2] + offset[2],
+        ],
+        target,
+        trigger: (state.customCameraFocus?.trigger ?? 0) + 1,
+      },
     })),
 
   setHoveredEntity: (id) => set({ hoveredEntityId: id }),
@@ -365,6 +497,13 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
       activeSystem: 'overview',
       activeCameraPreset: 'aerial-overview',
       cameraTransitionTrigger: state.cameraTransitionTrigger + 1,
+      followCameraMode: 'none',
+      followCameraPhase: '',
+      followedRobotId: null,
+      customCameraFocus: null,
+      selectedSensorId: null,
+      hoveredSensorId: null,
+      sensorLabelMode: 'contextual',
       environmentMode: 'night',
       autoEnvCycle: false,
       presentationMode: false,
@@ -415,7 +554,18 @@ export const useStadiumStore = create<StadiumStoreState>((set, get) => ({
 
   toggleIoTMesh: () => set((s) => ({ showIoTMesh: !s.showIoTMesh })),
 
-  toggleLabels3D: () => set((s) => ({ showLabels3D: !s.showLabels3D })),
+  toggleLabels3D: () =>
+    set((s) => ({
+      showLabels3D: !s.showLabels3D,
+      sensorLabelMode: !s.showLabels3D && s.sensorLabelMode === 'off' ? 'contextual' : s.sensorLabelMode,
+    })),
+  setSensorLabelMode: (mode) =>
+    set({
+      sensorLabelMode: mode,
+      showLabels3D: mode !== 'off',
+    }),
+  setSelectedSensorId: (id) => set({ selectedSensorId: id }),
+  setHoveredSensorId: (id) => set({ hoveredSensorId: id }),
   toggleCutawayConcourse: () =>
     set((s) => ({ showCutawayConcourse: !s.showCutawayConcourse })),
 

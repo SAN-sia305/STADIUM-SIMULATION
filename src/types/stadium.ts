@@ -232,11 +232,73 @@ export interface PiezoFlooringState {
   goalCelebrationTimerSec: number;
 }
 
+export type FollowCameraMode =
+  | 'none'
+  | 'drone-security'
+  | 'robot-delivery'
+  | 'rainwater-flow';
+
+export type SensorLabelMode = 'contextual' | 'all' | 'off';
+
+export type SensorSystemId = Exclude<SystemId, 'overview'>;
+
+export type SensorOperationalStatus =
+  | 'Optimal'
+  | 'Active'
+  | 'Monitoring'
+  | 'Alert'
+  | 'Standby';
+
+export interface SensorDefinition {
+  id: string;
+  code: string;
+  name: string;
+  sensorType: string;
+  systemId: SensorSystemId;
+  location: string;
+  position: [number, number, number];
+  labelOffset?: [number, number, number];
+  dynamicTarget?: 'lead-robot' | 'security-drone' | 'thermal-drone';
+  purpose: string;
+}
+
+export interface SensorLiveReading {
+  reading: string;
+  status: SensorOperationalStatus;
+}
+
+export type TechnologyCategory =
+  | 'AI and Machine Learning'
+  | 'Internet of Things (IoT)'
+  | 'Robotics and Automation'
+  | 'Sensors and Embedded Systems'
+  | 'Communication and Networking'
+  | 'Cloud Computing and Data Processing'
+  | 'Energy and Sustainability Technologies'
+  | 'Satellite and Geospatial Technologies';
+
+export interface TechnologyItem {
+  id: string;
+  name: string;
+  category: TechnologyCategory;
+  whereUsed: string;
+  whatItDoes: string;
+  contribution: string;
+}
+
 export interface StadiumStoreState {
   // Navigation & View
   activeSystem: SystemId;
   activeCameraPreset: CameraPresetId;
   cameraTransitionTrigger: number;
+  followCameraMode: FollowCameraMode;
+  followCameraPhase: string;
+  followedRobotId: string | null;
+  customCameraFocus: {
+    position: [number, number, number];
+    target: [number, number, number];
+    trigger: number;
+  } | null;
   hoveredEntityId: string | null;
   selectedEntityId: string | null;
   showOverviewModal: boolean;
@@ -244,6 +306,9 @@ export interface StadiumStoreState {
   guidedTourActive: boolean;
   guidedTourStep: number;
   showLabels3D: boolean;
+  sensorLabelMode: SensorLabelMode;
+  selectedSensorId: string | null;
+  hoveredSensorId: string | null;
   showCutawayConcourse: boolean;
 
   // Global Simulation & Environment Controls
@@ -274,6 +339,14 @@ export interface StadiumStoreState {
   setActiveSystem: (system: SystemId, syncCamera?: boolean) => void;
   setCameraPreset: (preset: CameraPresetId) => void;
   triggerCameraReset: () => void;
+  setFollowCameraMode: (mode: FollowCameraMode, robotId?: string | null) => void;
+  exitFollowCamera: () => void;
+  setFollowCameraPhase: (phase: string) => void;
+  setFollowedRobotId: (robotId: string | null) => void;
+  focusCameraOnPosition: (
+    target: [number, number, number],
+    offset?: [number, number, number]
+  ) => void;
   setHoveredEntity: (id: string | null) => void;
   setSelectedEntity: (id: string | null) => void;
   setShowOverviewModal: (open: boolean) => void;
@@ -284,6 +357,9 @@ export interface StadiumStoreState {
   setGuidedTourStep: (step: number) => void;
   resetSimulation: () => void;
   toggleLabels3D: () => void;
+  setSensorLabelMode: (mode: SensorLabelMode) => void;
+  setSelectedSensorId: (id: string | null) => void;
+  setHoveredSensorId: (id: string | null) => void;
   toggleCutawayConcourse: () => void;
 
   // Simulation & Environment controls

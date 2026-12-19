@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { RobotUnit } from '../../../types/stadium';
 import { lerp } from '../../../utils/math';
+import { followTargets } from '../followCameraTargets';
 
 interface AutonomousRobotProps {
   robot: RobotUnit;
@@ -26,6 +27,18 @@ export function AutonomousRobot({
   const smoothAngleRef = useRef(robot.tunnelAngle);
   const smoothLiftRef = useRef(robot.elevatorHeight);
   const smoothLidRef = useRef(robot.compartmentOpenPct);
+
+  const liveTransform = useMemo(
+    () => ({
+      pos: new THREE.Vector3(Math.cos(robot.tunnelAngle) * 31.5, -2.2, Math.sin(robot.tunnelAngle) * 22.5),
+      forward: new THREE.Vector3(0, 0, 1),
+      phase: robot.phase,
+      lift: robot.elevatorHeight,
+      lid: robot.compartmentOpenPct,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [robot.id]
+  );
 
   const rx = 31.5;
   const rz = 22.5;
@@ -55,6 +68,13 @@ export function AutonomousRobot({
       const nx = Math.cos(a + 0.05) * rx;
       const nz = Math.sin(a + 0.05) * rz;
       groupRef.current.lookAt(nx, y, nz);
+
+      liveTransform.pos.set(x, y, z);
+      liveTransform.forward.set(nx - x, 0, nz - z).normalize();
+      liveTransform.phase = robot.phase;
+      liveTransform.lift = smoothLiftRef.current;
+      liveTransform.lid = smoothLidRef.current;
+      followTargets.robots.set(robot.id, liveTransform);
     }
 
     if (lidRef.current) {

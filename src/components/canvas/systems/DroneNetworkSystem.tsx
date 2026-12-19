@@ -5,6 +5,7 @@ import { useStadiumStore } from '../../../state/useStadiumStore';
 import { createEllipticalCurve } from '../../../utils/math';
 import { SmartDrone } from '../shared/SmartDrone';
 import { HolographicBeacon } from '../shared/HolographicBeacon';
+import { followTargets } from '../followCameraTargets';
 
 function getThermalColor(tempC: number): string {
   if (tempC >= 27.2) return '#ef4444'; // Hotspot Red
@@ -87,9 +88,11 @@ export function DroneNetworkSystem() {
 
       if (rogueMeshRef.current) {
         rogueMeshRef.current.position.lerp(scratch.targetRogue, k);
+        followTargets.roguePos.copy(rogueMeshRef.current.position);
       }
       if (interceptorMeshRef.current) {
         interceptorMeshRef.current.position.lerp(scratch.targetInter, k);
+        followTargets.interceptorPos.copy(interceptorMeshRef.current.position);
       }
 
       if (lockBeamRef.current && rogueMeshRef.current && interceptorMeshRef.current) {
@@ -210,6 +213,7 @@ export function DroneNetworkSystem() {
           active={coolingEnabled && canopyDeployment <= 75}
           paused={!simRunning}
           altitudePenalty={canopyClosedPenalty}
+          trackTarget={i === 0 ? 'thermal' : undefined}
         />
       ))}
 
@@ -225,6 +229,7 @@ export function DroneNetworkSystem() {
           orbitSpeed={-0.22}
           active={securityEnabled}
           paused={!simRunning}
+          trackTarget={i === 0 ? 'security' : undefined}
         />
       ))}
 

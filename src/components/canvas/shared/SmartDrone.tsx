@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { followTargets } from '../followCameraTargets';
 
 export type DroneRole = 'thermal' | 'security';
 
@@ -14,6 +15,7 @@ interface SmartDroneProps {
   active?: boolean;
   paused?: boolean;
   altitudePenalty?: number;
+  trackTarget?: 'security' | 'thermal';
 }
 
 /**
@@ -31,6 +33,7 @@ export function SmartDrone({
   active = true,
   paused = false,
   altitudePenalty = 0,
+  trackTarget,
 }: SmartDroneProps) {
   const droneRef = useRef<THREE.Group>(null);
   const rotorRefs = useRef<(THREE.Mesh | null)[]>([]);
@@ -61,6 +64,15 @@ export function SmartDrone({
       const nextX = Math.cos(a + 0.05) * orbitRadiusX;
       const nextZ = Math.sin(a + 0.05) * orbitRadiusZ;
       droneRef.current.lookAt(nextX, hoverY, nextZ);
+
+      if (trackTarget === 'security') {
+        followTargets.securityPatrolPos.set(targetX, hoverY, targetZ);
+        followTargets.securityPatrolForward
+          .set(nextX - targetX, 0, nextZ - targetZ)
+          .normalize();
+      } else if (trackTarget === 'thermal') {
+        followTargets.thermalDronePos.set(targetX, hoverY, targetZ);
+      }
     }
 
     rotorRefs.current.forEach((rotor, idx) => {

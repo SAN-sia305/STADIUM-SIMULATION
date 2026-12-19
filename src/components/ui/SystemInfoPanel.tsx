@@ -6,9 +6,11 @@ import {
   Bot,
   ChevronRight,
   Cpu,
+  Crosshair,
   Droplets,
   Flame,
   Footprints,
+  LogOut,
   PanelRightClose,
   PanelRightOpen,
   Plus,
@@ -17,15 +19,18 @@ import {
   ShieldCheck,
   Sliders,
   Thermometer,
+  Video,
   Zap,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useStadiumStore } from '../../state/useStadiumStore';
 import { STADIUM_SECTIONS, SYSTEMS_METADATA } from '../../utils/constants';
+import { STADIUM_SENSORS, getSensorLiveReading } from '../../utils/sensors';
 import { GlassPanel } from './common/GlassPanel';
 import { StatusBadge } from './common/StatusBadge';
 import { TelemetryCard } from './common/TelemetryCard';
 import { TelemetryPanel } from './TelemetryPanel';
+import { TechnologyExplorer } from './TechnologyExplorer';
 
 /**
  * Floating right-side inspector panel displaying:
@@ -40,6 +45,15 @@ export function SystemInfoPanel() {
 
   const activeSystem = useStadiumStore((s) => s.activeSystem);
   const setActiveSystem = useStadiumStore((s) => s.setActiveSystem);
+  const followCameraMode = useStadiumStore((s) => s.followCameraMode);
+  const followedRobotId = useStadiumStore((s) => s.followedRobotId);
+  const setFollowCameraMode = useStadiumStore((s) => s.setFollowCameraMode);
+  const exitFollowCamera = useStadiumStore((s) => s.exitFollowCamera);
+  const sensorLabelMode = useStadiumStore((s) => s.sensorLabelMode);
+  const setSensorLabelMode = useStadiumStore((s) => s.setSensorLabelMode);
+  const selectedSensorId = useStadiumStore((s) => s.selectedSensorId);
+  const setSelectedSensorId = useStadiumStore((s) => s.setSelectedSensorId);
+  const storeState = useStadiumStore();
   const meta = SYSTEMS_METADATA[activeSystem];
 
   const dataSourceMode = useStadiumStore((s) => s.dataSourceMode);
@@ -355,6 +369,33 @@ export function SystemInfoPanel() {
                       <span>Purity: {iotSnapshot.waterPurityNtu} NTU</span>
                     </div>
                   </div>
+
+                  {/* Follow Camera: Rainwater Harvesting */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      followCameraMode === 'rainwater-flow'
+                        ? exitFollowCamera()
+                        : setFollowCameraMode('rainwater-flow')
+                    }
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-mono text-[10px] font-semibold transition ${
+                      followCameraMode === 'rainwater-flow'
+                        ? 'border-sky-400 bg-sky-500/25 text-sky-100 shadow-[0_0_16px_rgba(56,189,248,0.3)]'
+                        : 'border-sky-500/40 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Video className="h-3.5 w-3.5 text-sky-400" />
+                      {followCameraMode === 'rainwater-flow'
+                        ? 'FOLLOW CAM ACTIVE • EXIT'
+                        : 'FOLLOW CAMERA: RAINWATER FLOW'}
+                    </span>
+                    {followCameraMode === 'rainwater-flow' ? (
+                      <LogOut className="h-3.5 w-3.5 text-rose-300" />
+                    ) : (
+                      <span className="text-[9px] text-sky-400">Gutter → Tank</span>
+                    )}
+                  </button>
                 </>
               )}
 
@@ -402,6 +443,33 @@ export function SystemInfoPanel() {
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Create & Dispatch Order
+                    </button>
+
+                    {/* Follow Camera: Underground Delivery Robot */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        followCameraMode === 'robot-delivery'
+                          ? exitFollowCamera()
+                          : setFollowCameraMode('robot-delivery')
+                      }
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-mono text-[10px] font-semibold transition ${
+                        followCameraMode === 'robot-delivery'
+                          ? 'border-amber-400 bg-amber-500/25 text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.3)]'
+                          : 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Video className="h-3.5 w-3.5 text-amber-400" />
+                        {followCameraMode === 'robot-delivery'
+                          ? 'FOLLOW CAM ACTIVE • EXIT'
+                          : 'FOLLOW CAMERA: DELIVERY ROBOT'}
+                      </span>
+                      {followCameraMode === 'robot-delivery' ? (
+                        <LogOut className="h-3.5 w-3.5 text-rose-300" />
+                      ) : (
+                        <span className="text-[9px] text-amber-400">Tunnel → Lift</span>
+                      )}
                     </button>
 
                     <div className="flex items-center justify-between pt-1">
@@ -464,28 +532,45 @@ export function SystemInfoPanel() {
                     <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
                       Live Rover Telemetry
                     </div>
-                    {undergroundRobots.robots.map((bot) => (
-                      <div
-                        key={bot.id}
-                        className="rounded border border-slate-800/80 bg-slate-950/70 px-2 py-1.5 font-mono text-[10px]"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-amber-300">
-                            {bot.id}
-                            {bot.orderId ? ` • ${bot.targetSectionName}` : ''}
-                          </span>
-                          <span className="text-[9px] text-slate-400">
-                            {bot.phase.replace('_', ' ')} ({Math.round(bot.batteryPct)}%)
-                          </span>
-                        </div>
-                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-800">
-                          <div
-                            className="h-full bg-amber-400 transition-all"
-                            style={{ width: `${Math.round(bot.deliveryProgressPct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                    {undergroundRobots.robots.map((bot) => {
+                      const isTracked =
+                        followCameraMode === 'robot-delivery' &&
+                        followedRobotId === bot.id;
+                      return (
+                        <button
+                          key={bot.id}
+                          type="button"
+                          onClick={() =>
+                            setFollowCameraMode('robot-delivery', bot.id)
+                          }
+                          title="Click to follow this rover in 3D"
+                          className={`w-full rounded border px-2 py-1.5 text-left font-mono text-[10px] transition ${
+                            isTracked
+                              ? 'border-amber-400/70 bg-amber-500/15'
+                              : 'border-slate-800/80 bg-slate-950/70 hover:border-amber-500/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="flex items-center gap-1 font-semibold text-amber-300">
+                              {isTracked && (
+                                <Crosshair className="h-2.5 w-2.5 animate-pulse text-amber-400" />
+                              )}
+                              {bot.id}
+                              {bot.orderId ? ` • ${bot.targetSectionName}` : ''}
+                            </span>
+                            <span className="text-[9px] text-slate-400">
+                              {bot.phase.replace('_', ' ')} ({Math.round(bot.batteryPct)}%)
+                            </span>
+                          </div>
+                          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full bg-amber-400 transition-all"
+                              style={{ width: `${Math.round(bot.deliveryProgressPct)}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -555,6 +640,37 @@ export function SystemInfoPanel() {
                         + Rogue UAV Test
                       </button>
                     </div>
+
+                    {/* Follow Camera: Security Drone & Interception */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        followCameraMode === 'drone-security'
+                          ? exitFollowCamera()
+                          : setFollowCameraMode('drone-security')
+                      }
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 font-mono text-[10px] font-semibold transition ${
+                        followCameraMode === 'drone-security'
+                          ? 'border-purple-400 bg-purple-500/25 text-purple-100 shadow-[0_0_16px_rgba(168,85,247,0.35)]'
+                          : 'border-purple-500/40 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Video className="h-3.5 w-3.5 text-purple-400" />
+                        {followCameraMode === 'drone-security'
+                          ? 'FOLLOW CAM ACTIVE • EXIT'
+                          : 'FOLLOW CAMERA: SECURITY DRONE'}
+                      </span>
+                      {followCameraMode === 'drone-security' ? (
+                        <LogOut className="h-3.5 w-3.5 text-rose-300" />
+                      ) : (
+                        <span className="text-[9px] text-purple-300">
+                          {droneNetwork.rogueIntrusion.active
+                            ? 'Intercepting'
+                            : 'Patrol + Intercept'}
+                        </span>
+                      )}
+                    </button>
 
                     {[
                       {
@@ -709,6 +825,91 @@ export function SystemInfoPanel() {
                 accentColor={meta.accentColor}
               />
 
+              {/* System Sensor Identification Directory */}
+              <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/55 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                    {activeSystem === 'overview'
+                      ? '3D Sensor Labels'
+                      : `Sensors • ${meta.code}`}
+                  </span>
+                  <div className="flex items-center rounded border border-slate-800 bg-slate-950 p-0.5 font-mono text-[9px]">
+                    {(
+                      [
+                        { id: 'contextual', label: 'Smart' },
+                        { id: 'all', label: 'All' },
+                        { id: 'off', label: 'Off' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setSensorLabelMode(m.id)}
+                        className={`rounded px-1.5 py-0.5 transition ${
+                          sensorLabelMode === m.id
+                            ? 'bg-cyan-500/25 text-cyan-200'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {activeSystem !== 'overview' ? (
+                  <div className="grid grid-cols-1 gap-1">
+                    {STADIUM_SENSORS.filter(
+                      (sen) => sen.systemId === activeSystem
+                    ).map((sen) => {
+                      const live = getSensorLiveReading(sen.id, storeState);
+                      const isSel = selectedSensorId === sen.id;
+                      return (
+                        <button
+                          key={sen.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedSensorId(isSel ? null : sen.id)
+                          }
+                          className={`flex items-center justify-between gap-2 rounded border px-2 py-1 text-left transition ${
+                            isSel
+                              ? 'bg-slate-900 text-white'
+                              : 'border-slate-800/70 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                          }`}
+                          style={{
+                            borderColor: isSel ? meta.accentColor : undefined,
+                          }}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-[10px] font-semibold">
+                              <span
+                                className="mr-1.5 font-mono text-[9px]"
+                                style={{ color: meta.accentColor }}
+                              >
+                                {sen.code}
+                              </span>
+                              {sen.name}
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-mono text-[9px] text-cyan-300">
+                            {live.reading.split('•')[0].trim()}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-slate-400">
+                    Click any sensor node in 3D or switch to SYS-01..SYS-04 to inspect its sensors.
+                  </p>
+                )}
+              </div>
+
+              {/* Dedicated TECHNOLOGY USED Section */}
+              <TechnologyExplorer
+                systemId={activeSystem}
+                accentColor={meta.accentColor}
+              />
+
               {/* Cross-System Links */}
               <div className="space-y-1.5">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
@@ -799,6 +1000,12 @@ export function SystemInfoPanel() {
                   </div>
                 ))}
               </div>
+
+              {/* Categorized TECHNOLOGY USED Explorer */}
+              <TechnologyExplorer
+                systemId={activeSystem}
+                accentColor={meta.accentColor}
+              />
 
               {/* Explainable AI Decisions Log */}
               <div className="space-y-1.5">

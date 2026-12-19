@@ -37,6 +37,8 @@ export function TopStatusBar() {
   const envMode = useStadiumStore((s) => s.environmentMode);
   const autoEnvCycle = useStadiumStore((s) => s.autoEnvCycle);
   const showLabels3D = useStadiumStore((s) => s.showLabels3D);
+  const sensorLabelMode = useStadiumStore((s) => s.sensorLabelMode);
+  const setSensorLabelMode = useStadiumStore((s) => s.setSensorLabelMode);
   const showIoTMesh = useStadiumStore((s) => s.showIoTMesh);
   const showCutaway = useStadiumStore((s) => s.showCutawayConcourse);
   const rainIntensity = useStadiumStore((s) => s.canopyWater.rainIntensity);
@@ -268,10 +270,36 @@ export function TopStatusBar() {
               ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
               : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
           }`}
-          title="Toggle 3D Hotspot Pins"
+          title="Toggle 3D Hotspot & Sensor Pins"
         >
           <Eye className="h-3.5 w-3.5" />
           <span className="hidden 2xl:inline">Pins</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next =
+              sensorLabelMode === 'contextual'
+                ? 'all'
+                : sensorLabelMode === 'all'
+                  ? 'off'
+                  : 'contextual';
+            setSensorLabelMode(next);
+          }}
+          className={`rounded-lg border px-2 py-1.5 font-mono text-[10px] transition ${
+            sensorLabelMode !== 'off' && showLabels3D
+              ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-200'
+              : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+          }`}
+          title="Cycle 3D Sensor Label Mode (Smart Contextual / All / Off)"
+        >
+          Sensors:{' '}
+          {!showLabels3D || sensorLabelMode === 'off'
+            ? 'Off'
+            : sensorLabelMode === 'all'
+              ? 'All'
+              : 'Smart'}
         </button>
 
         <button

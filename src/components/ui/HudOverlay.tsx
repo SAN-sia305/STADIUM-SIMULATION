@@ -3,6 +3,8 @@ import { TopStatusBar } from './TopStatusBar';
 import { SystemNavigation } from './SystemNavigation';
 import { SystemInfoPanel } from './SystemInfoPanel';
 import { GuidedTourBanner } from './GuidedTourBanner';
+import { FollowCameraBanner } from './FollowCameraBanner';
+import { SensorInspectorCard } from './SensorInspectorCard';
 import { IntroOverlay } from './IntroOverlay';
 import { useStadiumStore } from '../../state/useStadiumStore';
 import { CAMERA_PRESETS, SYSTEM_LIST } from '../../utils/constants';
@@ -20,6 +22,7 @@ const OverviewDashboard = lazy(() =>
  */
 export function HudOverlay() {
   const activeCameraPreset = useStadiumStore((s) => s.activeCameraPreset);
+  const followCameraMode = useStadiumStore((s) => s.followCameraMode);
   const guidedTourActive = useStadiumStore((s) => s.guidedTourActive);
   const presentationMode = useStadiumStore((s) => s.presentationMode);
   const showOverviewModal = useStadiumStore((s) => s.showOverviewModal);
@@ -56,6 +59,12 @@ export function HudOverlay() {
         store.toggleCutawayConcourse();
       } else if (key === 'r') {
         store.triggerCameraReset();
+      } else if (e.key === 'Escape') {
+        if (store.followCameraMode !== 'none') {
+          store.exitFollowCamera();
+        } else if (store.selectedSensorId) {
+          store.setSelectedSensorId(null);
+        }
       } else if (key === 'f') {
         const nextPres = !store.presentationMode;
         store.togglePresentationMode();
@@ -78,8 +87,10 @@ export function HudOverlay() {
 
       {/* Middle Zone: Left Guided Tour / Cam Telemetry + Right Inspector */}
       <div className="flex min-h-0 flex-1 items-start justify-between overflow-hidden">
-        <div className="pointer-events-none flex flex-col items-start">
-          {guidedTourActive ? (
+        <div className="pointer-events-none flex max-h-full flex-col items-start overflow-y-auto pb-2">
+          {followCameraMode !== 'none' ? (
+            <FollowCameraBanner />
+          ) : guidedTourActive ? (
             <GuidedTourBanner />
           ) : (
             !presentationMode && (
@@ -95,6 +106,8 @@ export function HudOverlay() {
               </div>
             )
           )}
+
+          {!presentationMode && <SensorInspectorCard />}
         </div>
 
         {!presentationMode && <SystemInfoPanel />}

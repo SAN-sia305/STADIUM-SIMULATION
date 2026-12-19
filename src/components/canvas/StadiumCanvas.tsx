@@ -12,6 +12,7 @@ import { UndergroundRobotSystem } from './systems/UndergroundRobotSystem';
 import { DroneNetworkSystem } from './systems/DroneNetworkSystem';
 import { PiezoFloorSystem } from './systems/PiezoFloorSystem';
 import { IoTConnectivityLayer } from './systems/IoTConnectivityLayer';
+import { SensorMarkersLayer } from './shared/SensorMarkersLayer';
 import { ErrorBoundary } from '../ui/common/ErrorBoundary';
 import { checkWebGLSupport } from '../../utils/logger';
 
@@ -73,6 +74,7 @@ export function StadiumCanvas() {
             <DroneNetworkSystem />
             <PiezoFloorSystem />
             <IoTConnectivityLayer />
+            <SensorMarkersLayer />
           </Suspense>
         </Canvas>
       </div>
